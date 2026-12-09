@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { Badge } from "@/design-system";
@@ -159,9 +159,9 @@ export function YouTubeShadowPlayer({
             variant="primary"
             size="md"
             leftIcon={isPlaying ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
-            onClick={isPlaying ? onTogglePlay : onPlaySegment}
+            onClick={isPlaying || (!loopSegment && !autoPause) ? onTogglePlay : onPlaySegment}
           >
-            {isPlaying ? "Tạm dừng" : "Phát đoạn A-B"}
+            {isPlaying ? "Tạm dừng" : loopSegment || autoPause ? "Phát đoạn A-B" : "Phát video"}
           </Button>
           <Button variant="secondary" size="md" onClick={onRewind}>
             Tua -3s

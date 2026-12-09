@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlaybackSpeed } from "@/types/shadowing";
@@ -44,6 +44,7 @@ interface UseYouTubePlayerOptions {
   segmentEnd: number;
   loopSegment: boolean;
   autoPauseAfterSegment: boolean;
+  onTimeTick?: (currentSec: number) => void;
   onSegmentComplete?: () => void;
 }
 
@@ -53,20 +54,36 @@ export function useYouTubePlayer({
   segmentEnd,
   loopSegment,
   autoPauseAfterSegment,
+  onTimeTick,
   onSegmentComplete,
 }: UseYouTubePlayerOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const prevTimeRef = useRef<number>(0);
+
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(segmentStart);
+  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeedState] = useState<PlaybackSpeed>(1.0);
 
-  const segmentRef = useRef({ segmentStart, segmentEnd, loopSegment, autoPauseAfterSegment, onSegmentComplete });
-  segmentRef.current = { segmentStart, segmentEnd, loopSegment, autoPauseAfterSegment, onSegmentComplete };
+  const segmentRef = useRef({
+    segmentStart,
+    segmentEnd,
+    loopSegment,
+    autoPauseAfterSegment,
+    onTimeTick,
+    onSegmentComplete,
+  });
+  segmentRef.current = {
+    segmentStart,
+    segmentEnd,
+    loopSegment,
+    autoPauseAfterSegment,
+    onTimeTick,
+    onSegmentComplete,
+  };
 
-  // Load YouTube IFrame API script once
   useEffect(() => {
     let mounted = true;
 
@@ -94,8 +111,10 @@ export function useYouTubePlayer({
           onStateChange: (ev) => {
             if (!mounted) return;
             const playingState = window.YT?.PlayerState?.PLAYING ?? 1;
-            setIsPlaying(ev.data === playingState);
-            if (ev.data === playingState && playerRef.current) {
+            const nowPlaying = ev.data === playingState;
+            setIsPlaying(nowPlaying);
+            if (nowPlaying && playerRef.current) {
+              prevTimeRef.current = playerRef.current.getCurrentTime();
               const d = playerRef.current.getDuration();
               if (d > 0) setDuration(d);
             }
@@ -128,25 +147,42 @@ export function useYouTubePlayer({
     };
   }, [videoId]);
 
-  // Poll playback timestamp to enforce A-B Loop & Auto-Pause for shadowing
+  // Poll timestamp cleanly: only trigger loop/auto-pause when naturally crossing `end`
+  // so manual scrubbing or free continuous playback is never interrupted unexpectedly.
   useEffect(() => {
     if (!isReady) return;
     const timer = window.setInterval(() => {
       const p = playerRef.current;
       if (!p) return;
+
       const now = p.getCurrentTime();
+      const prev = prevTimeRef.current;
+      prevTimeRef.current = now;
       setCurrentTime(now);
 
-      const { segmentStart: start, segmentEnd: end, loopSegment: loop, autoPauseAfterSegment: autoPause, onSegmentComplete: cb } =
-        segmentRef.current;
+      const {
+        segmentStart: start,
+        segmentEnd: end,
+        loopSegment: loop,
+        autoPauseAfterSegment: autoPause,
+        onTimeTick: tickCb,
+        onSegmentComplete: completeCb,
+      } = segmentRef.current;
 
-      if (isPlaying && end > start && now >= end) {
-        if (autoPause) {
+      if (isPlaying) {
+        tickCb?.(now);
+      }
+
+      const crossedSegmentEnd =
+        isPlaying && end > start && prev >= start - 0.5 && prev < end && now >= end;
+
+      if (crossedSegmentEnd) {
+        if (loop) {
+          p.seekTo(start, true);
+          prevTimeRef.current = start;
+        } else if (autoPause) {
           p.pauseVideo();
-          p.seekTo(start, true);
-          cb?.();
-        } else if (loop) {
-          p.seekTo(start, true);
+          completeCb?.();
         }
       }
     }, 150);
@@ -158,6 +194,7 @@ export function useYouTubePlayer({
     const p = playerRef.current;
     if (!p) return;
     const target = start ?? segmentRef.current.segmentStart;
+    prevTimeRef.current = target;
     p.seekTo(target, true);
     p.playVideo();
   }, []);
@@ -178,6 +215,7 @@ export function useYouTubePlayer({
 
   const seekTo = useCallback((sec: number) => {
     const clamped = Math.max(0, sec);
+    prevTimeRef.current = clamped;
     playerRef.current?.seekTo(clamped, true);
     setCurrentTime(clamped);
   }, []);
@@ -186,6 +224,7 @@ export function useYouTubePlayer({
     const p = playerRef.current;
     if (!p) return;
     const target = Math.max(0, p.getCurrentTime() - deltaSec);
+    prevTimeRef.current = target;
     p.seekTo(target, true);
     setCurrentTime(target);
   }, []);

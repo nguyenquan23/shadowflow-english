@@ -105,7 +105,9 @@ export function StudioWorkspace({ lessonId }: StudioWorkspaceProps) {
             micError={session.recorder.micError}
             saving={session.saving}
             onStartRecording={() => {
-              session.yt.pause();
+              if (session.autoPause) {
+                session.yt.pause();
+              }
               void session.recorder.startRecording();
             }}
             onStopRecording={session.recorder.stopRecording}

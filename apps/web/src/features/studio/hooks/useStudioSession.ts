@@ -16,11 +16,11 @@ export function useStudioSession(lessonId: string) {
   const [lesson, setLesson] = useState<Lesson>(SEED_LESSONS[0]);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [stats, setStats] = useState<UserStats>(SEED_STATS);
-  const [activeLineIdx, setActiveLineIdx] = useState(1);
+  const [activeLineIdx, setActiveLineIdx] = useState(0);
   const [selectedRec, setSelectedRec] = useState<Recording | null>(null);
   const [teacherFeedbacks, setTeacherFeedbacks] = useState<TeacherFeedback[]>([]);
-  const [loopSegment, setLoopSegment] = useState(true);
-  const [autoPause, setAutoPause] = useState(true);
+  const [loopSegment, setLoopSegment] = useState(false);
+  const [autoPause, setAutoPause] = useState(false);
   const [saving, setSaving] = useState(false);
   const [playingRecId, setPlayingRecId] = useState<string | null>(null);
   const [backendOffline, setBackendOffline] = useState(false);
@@ -37,7 +37,7 @@ export function useStudioSession(lessonId: string) {
       if (cancelled) return;
       if (lRes.lesson) {
         setLesson(lRes.lesson);
-        setActiveLineIdx(lRes.lesson.transcript.length > 1 ? 1 : 0);
+        setActiveLineIdx(0);
       }
       setRecordings(rRes.recordings);
       setSelectedRec(rRes.recordings[0] ?? null);
@@ -66,6 +66,19 @@ export function useStudioSession(lessonId: string) {
   const activeLine: TranscriptLine | null =
     lesson.transcript[activeLineIdx] ?? lesson.transcript[0] ?? null;
 
+  const handleTimeTick = useCallback(
+    (nowSec: number) => {
+      if (loopSegment || autoPause) return;
+      const matchIdx = lesson.transcript.findIndex(
+        (line) => nowSec >= line.startSec && nowSec < line.endSec
+      );
+      if (matchIdx !== -1 && matchIdx !== activeLineIdx) {
+        setActiveLineIdx(matchIdx);
+      }
+    },
+    [activeLineIdx, autoPause, lesson.transcript, loopSegment]
+  );
+
   const recorder = useAudioRecorder();
   const yt = useYouTubePlayer({
     videoId: lesson.youtubeVideoId,
@@ -73,6 +86,7 @@ export function useStudioSession(lessonId: string) {
     segmentEnd: activeLine?.endSec ?? 10,
     loopSegment,
     autoPauseAfterSegment: autoPause,
+    onTimeTick: handleTimeTick,
   });
 
   const completedScores = useMemo(() => {
