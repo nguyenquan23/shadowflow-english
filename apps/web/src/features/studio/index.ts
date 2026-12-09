@@ -1,0 +1,9 @@
+export { HeroStudioPreview } from "@/features/studio/components/HeroStudioPreview";
+export { StudioWorkspace } from "@/features/studio/components/StudioWorkspace";
+export { YouTubeShadowPlayer } from "@/features/studio/components/YouTubeShadowPlayer";
+export { TranscriptList } from "@/features/studio/components/TranscriptList";
+export { DualWaveformDeck } from "@/features/studio/components/DualWaveformDeck";
+export { ScoreAnalysisCard } from "@/features/studio/components/ScoreAnalysisCard";
+export { useYouTubePlayer } from "@/features/studio/hooks/useYouTubePlayer";
+export { useAudioRecorder } from "@/features/studio/hooks/useAudioRecorder";
+export { useStudioSession } from "@/features/studio/hooks/useStudioSession";

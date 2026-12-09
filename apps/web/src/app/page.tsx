@@ -1,15 +1,20 @@
 import Link from "next/link";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { CheckCircleIcon, HeadphonesIcon, MicIcon, WaveformIcon } from "@/components/ui/Icons";
-import { YouTubeImportBar } from "@/components/features/YouTubeImportBar";
-import { HeroStudioPreview } from "@/components/features/HeroStudioPreview";
-import { LandingLibrarySection } from "@/components/features/LandingLibrarySection";
-import { RecordingRow } from "@/components/features/RecordingRow";
-import { SEED_RECORDINGS } from "@/lib/seedData";
+import { ROUTES } from "@/core/constants/routes";
+import { SEED_RECORDINGS } from "@/data/seedData";
+import {
+  Badge,
+  Button,
+  Card,
+  CheckCircleIcon,
+  Footer,
+  HeadphonesIcon,
+  MicIcon,
+  Navbar,
+  WaveformIcon,
+} from "@/design-system";
+import { LandingLibrarySection, YouTubeImportBar } from "@/features/lessons";
+import { RecordingRow } from "@/features/recordings";
+import { HeroStudioPreview } from "@/features/studio";
 
 const STEPS = [
   {
@@ -33,8 +38,8 @@ const STEPS = [
     icon: WaveformIcon,
     bg: "var(--color-bg-success-soft)",
     color: "var(--color-status-success)",
-    title: "Nghe lại & So sánh sóng âm",
-    desc: "Tự động lưu lịch sử bản thu trên PostgreSQL. Nghe so sánh A/B giữa giọng gốc và giọng bạn để chỉnh ngữ điệu chuẩn xác.",
+    title: "Nghe lại & Cô giáo nhận xét chi tiết",
+    desc: "Lưu lịch sử bản thu trên PostgreSQL & Supabase Storage, so sánh sóng âm A/B và nhận góp ý phát âm theo mốc giây từ cô giáo.",
   },
 ];
 
@@ -53,7 +58,6 @@ export default function LandingPage() {
     <div className="min-h-screen bg-[var(--color-bg-surface)]">
       <Navbar />
 
-      {/* 1. HERO SECTION */}
       <section
         className="py-16 lg:py-20"
         style={{
@@ -69,21 +73,20 @@ export default function LandingPage() {
             </h1>
 
             <p className="max-w-[560px] text-[17px] leading-7 text-[var(--color-text-secondary)]">
-              Dán bất kỳ link video YouTube nào, luyện nhại theo phụ đề đồng bộ từng câu, thu âm trực tiếp trên trình duyệt và so sánh sóng âm với người bản xứ.
+              Dán bất kỳ link video YouTube nào, luyện nhại theo phụ đề đồng bộ từng câu, thu âm trực tiếp trên trình duyệt và nhận góp ý phát âm chi tiết từ cô giáo.
             </p>
 
-            {/* Quick YouTube Import Bar */}
             <YouTubeImportBar variant="hero" />
 
             <div className="flex flex-wrap items-center gap-3.5">
-              <Link href="/studio/11111111-1111-1111-1111-111111111101">
+              <Link href={ROUTES.DEFAULT_STUDIO}>
                 <Button variant="primary" size="lg">
                   Bắt đầu Shadowing ngay
                 </Button>
               </Link>
-              <Link href="/dashboard">
+              <Link href={ROUTES.TEACHER}>
                 <Button variant="secondary" size="lg">
-                  Xem Dashboard &amp; Bản thu
+                  Mở Góc Giáo Viên
                 </Button>
               </Link>
             </div>
@@ -106,7 +109,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 2. HOW IT WORKS */}
       <section id="how-it-works" className="bg-[var(--color-bg-surface)] py-20">
         <div className="mx-auto max-w-[1240px] space-y-12 px-6">
           <div className="mx-auto max-w-[680px] space-y-3 text-center">
@@ -115,7 +117,7 @@ export default function LandingPage() {
               Luyện Shadowing hiệu quả chỉ trong 15 phút mỗi ngày
             </h2>
             <p className="text-[15px] leading-6 text-[var(--color-text-secondary)]">
-              Thiết kế tối ưu cho việc nhúng YouTube, lặp đoạn A-B, ghi âm trực tiếp và nghe lại so sánh mà không cần chuyển đổi nhiều ứng dụng.
+              Thiết kế tối ưu cho việc nhúng YouTube, lặp đoạn A-B, ghi âm trực tiếp và nhận chấm điểm chi tiết.
             </p>
           </div>
 
@@ -142,10 +144,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. FEATURED LIBRARY */}
       <LandingLibrarySection />
 
-      {/* 4. RECORDING HISTORY & STREAK SHOWCASE */}
       <section className="bg-[var(--color-bg-surface)] py-20">
         <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 lg:grid-cols-[1.03fr_1fr]">
           <Card surface="canvas" elevation="sm" className="space-y-4 rounded-[var(--radius-xl)] p-6">
@@ -194,7 +194,7 @@ export default function LandingPage() {
               Nghe lại hành trình tiến bộ qua từng bản thu âm của chính bạn
             </h2>
             <p className="text-[15px] leading-6 text-[var(--color-text-secondary)]">
-              Khác với việc chỉ nghe thụ động, ShadowFlow lưu trữ toàn bộ quá trình thu âm shadowing của bạn theo từng lượt luyện tập qua Go gRPC Microservices &amp; PostgreSQL để dễ dàng đối chiếu.
+              ShadowFlow lưu trữ toàn bộ quá trình thu âm shadowing của bạn qua Go gRPC Microservices &amp; Supabase để dễ dàng đối chiếu và nhận phản hồi từ cô giáo.
             </p>
 
             <div className="space-y-4 pt-1">
@@ -208,8 +208,8 @@ export default function LandingPage() {
                   desc: "Bật chuyển nhanh giữa giọng gốc trên YouTube và giọng bạn ngay trên cùng một thanh sóng âm.",
                 },
                 {
-                  title: "Giữ thói quen luyện nói với Streak & mục tiêu ngày",
-                  desc: "Gamification nhẹ nhàng giúp bạn duy trì 15 phút luyện phát âm đều đặn mỗi ngày.",
+                  title: "Cô giáo chấm điểm & gắn ghi chú theo mốc giây",
+                  desc: "Nghe chính xác vị trí cần chỉnh phát âm, nối âm và ngữ điệu trong từng lượt thu.",
                 },
               ].map((b) => (
                 <div key={b.title} className="flex items-start gap-3">
@@ -225,7 +225,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. CTA BANNER */}
       <section className="bg-[var(--color-bg-surface)] pb-20 pt-6">
         <div className="mx-auto max-w-[1240px] px-6">
           <div
@@ -239,7 +238,7 @@ export default function LandingPage() {
             <p className="max-w-[660px] text-[17px] text-[var(--color-text-on-dark-muted)]">
               Thu âm bài shadowing đầu tiên từ video YouTube yêu thích của bạn ngay hôm nay và cảm nhận sự khác biệt chỉ sau 7 ngày.
             </p>
-            <Link href="/studio/11111111-1111-1111-1111-111111111101" className="pt-2">
+            <Link href={ROUTES.DEFAULT_STUDIO} className="pt-2">
               <Button variant="white" size="lg">
                 Bắt đầu luyện Shadowing miễn phí
               </Button>
