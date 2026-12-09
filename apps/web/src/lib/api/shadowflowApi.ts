@@ -1,12 +1,13 @@
-import type { Lesson, Recording, TranscriptLine, UserStats } from "@/types/shadowing";
+import type { FeedbackStatus, Lesson, Recording, TeacherFeedback, TimestampNote, TranscriptLine, UserStats } from "@/types/shadowing";
 import { extractYouTubeVideoId } from "@/lib/format";
-import { SEED_LESSONS, SEED_RECORDINGS, SEED_STATS } from "@/lib/seedData";
+import { SEED_FEEDBACKS, SEED_LESSONS, SEED_RECORDINGS, SEED_STATS } from "@/lib/seedData";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
 // In-memory local store when Go gRPC API Gateway is offline during standalone frontend preview
 let localLessons: Lesson[] = [...SEED_LESSONS];
 let localRecordings: Recording[] = [...SEED_RECORDINGS];
+let localFeedbacks: TeacherFeedback[] = [...SEED_FEEDBACKS];
 
 async function fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -244,6 +245,66 @@ export const shadowflowApi = {
       return { stats: data.stats, offline: false };
     } catch {
       return { stats: SEED_STATS, offline: true };
+    }
+  },
+
+  async listTeacherFeedbacks(recordingId: string): Promise<{ feedbacks: TeacherFeedback[]; offline: boolean }> {
+    try {
+      const data = await fetchJSON<{ feedbacks: TeacherFeedback[] }>(`/recordings/${recordingId}/feedbacks`);
+      return { feedbacks: data.feedbacks, offline: false };
+    } catch {
+      return {
+        feedbacks: localFeedbacks.filter((f) => f.recordingId === recordingId),
+        offline: true,
+      };
+    }
+  },
+
+  async addTeacherFeedback(
+    recordingId: string,
+    input: {
+      teacherName: string;
+      rating: number;
+      pronunciationScore: number;
+      comment: string;
+      timestampNotes: TimestampNote[];
+      status: FeedbackStatus;
+    }
+  ): Promise<{ feedback: TeacherFeedback; offline: boolean }> {
+    try {
+      const data = await fetchJSON<{ feedback: TeacherFeedback }>(`/recordings/${recordingId}/feedbacks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      return { feedback: data.feedback, offline: false };
+    } catch {
+      const fb: TeacherFeedback = {
+        id: `local-fb-${Date.now()}`,
+        recordingId,
+        teacherName: input.teacherName.trim() || "Cô Minh Anh",
+        rating: input.rating,
+        pronunciationScore: input.pronunciationScore,
+        comment: input.comment.trim(),
+        timestampNotes: input.timestampNotes,
+        status: input.status,
+        createdAt: new Date().toISOString(),
+      };
+      localFeedbacks = [fb, ...localFeedbacks];
+      localRecordings = localRecordings.map((r) =>
+        r.id === recordingId
+          ? { ...r, feedbackCount: (r.feedbackCount ?? 0) + 1, reviewStatus: input.status }
+          : r
+      );
+      return { feedback: fb, offline: true };
+    }
+  },
+
+  async deleteTeacherFeedback(feedbackId: string): Promise<void> {
+    try {
+      await fetchJSON<{ deleted: boolean }>(`/feedbacks/${feedbackId}`, { method: "DELETE" });
+    } catch {
+      localFeedbacks = localFeedbacks.filter((f) => f.id !== feedbackId);
     }
   },
 };

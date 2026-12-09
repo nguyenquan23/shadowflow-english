@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -49,35 +50,31 @@ func (r *RecordingRepository) Create(ctx context.Context, rec *domain.Recording)
 	if err != nil {
 		return nil, fmt.Errorf("insert recording: %w", err)
 	}
+	rec.ReviewStatus = "pending"
 	return rec, nil
 }
 
 func (r *RecordingRepository) List(ctx context.Context, lessonID string, limit int32) ([]domain.Recording, error) {
+	baseSelect := `
+		SELECT
+			r.id::text, r.lesson_id::text, r.lesson_title, r.accent, r.take_number, r.line_index, r.total_lines,
+			r.duration_ms, r.mime_type, r.audio_path, r.overall_score, r.timing_score, r.intonation_score,
+			r.clarity_score, r.waveform_peaks, r.coaching_note, r.created_at,
+			(SELECT COUNT(*)::int FROM teacher_feedbacks tf WHERE tf.recording_id = r.id) AS feedback_count,
+			COALESCE(
+				(SELECT tf.status FROM teacher_feedbacks tf WHERE tf.recording_id = r.id ORDER BY tf.created_at DESC LIMIT 1),
+				'pending'
+			) AS review_status
+		FROM recordings r
+	`
 	var (
 		rows pgx.Rows
 		err  error
 	)
 	if lessonID != "" {
-		rows, err = r.pool.Query(ctx, `
-			SELECT
-				id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
-				duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
-				clarity_score, waveform_peaks, coaching_note, created_at
-			FROM recordings
-			WHERE lesson_id = $1::uuid
-			ORDER BY created_at DESC
-			LIMIT $2
-		`, lessonID, limit)
+		rows, err = r.pool.Query(ctx, baseSelect+` WHERE r.lesson_id = $1::uuid ORDER BY r.created_at DESC LIMIT $2`, lessonID, limit)
 	} else {
-		rows, err = r.pool.Query(ctx, `
-			SELECT
-				id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
-				duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
-				clarity_score, waveform_peaks, coaching_note, created_at
-			FROM recordings
-			ORDER BY created_at DESC
-			LIMIT $1
-		`, limit)
+		rows, err = r.pool.Query(ctx, baseSelect+` ORDER BY r.created_at DESC LIMIT $1`, limit)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query recordings: %w", err)
@@ -91,6 +88,7 @@ func (r *RecordingRepository) List(ctx context.Context, lessonID string, limit i
 			&rec.ID, &rec.LessonID, &rec.LessonTitle, &rec.Accent, &rec.TakeNumber, &rec.LineIndex, &rec.TotalLines,
 			&rec.DurationMS, &rec.MimeType, &rec.AudioPath, &rec.OverallScore, &rec.TimingScore, &rec.IntonationScore,
 			&rec.ClarityScore, &rec.WaveformPeaks, &rec.CoachingNote, &rec.CreatedAt,
+			&rec.FeedbackCount, &rec.ReviewStatus,
 		); err != nil {
 			return nil, fmt.Errorf("scan recording: %w", err)
 		}
@@ -103,15 +101,21 @@ func (r *RecordingRepository) GetByID(ctx context.Context, id string) (*domain.R
 	var rec domain.Recording
 	err := r.pool.QueryRow(ctx, `
 		SELECT
-			id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
-			duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
-			clarity_score, waveform_peaks, coaching_note, created_at
-		FROM recordings
-		WHERE id = $1::uuid
+			r.id::text, r.lesson_id::text, r.lesson_title, r.accent, r.take_number, r.line_index, r.total_lines,
+			r.duration_ms, r.mime_type, r.audio_path, r.overall_score, r.timing_score, r.intonation_score,
+			r.clarity_score, r.waveform_peaks, r.coaching_note, r.created_at,
+			(SELECT COUNT(*)::int FROM teacher_feedbacks tf WHERE tf.recording_id = r.id) AS feedback_count,
+			COALESCE(
+				(SELECT tf.status FROM teacher_feedbacks tf WHERE tf.recording_id = r.id ORDER BY tf.created_at DESC LIMIT 1),
+				'pending'
+			) AS review_status
+		FROM recordings r
+		WHERE r.id = $1::uuid
 	`, id).Scan(
 		&rec.ID, &rec.LessonID, &rec.LessonTitle, &rec.Accent, &rec.TakeNumber, &rec.LineIndex, &rec.TotalLines,
 		&rec.DurationMS, &rec.MimeType, &rec.AudioPath, &rec.OverallScore, &rec.TimingScore, &rec.IntonationScore,
 		&rec.ClarityScore, &rec.WaveformPeaks, &rec.CoachingNote, &rec.CreatedAt,
+		&rec.FeedbackCount, &rec.ReviewStatus,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -202,4 +206,67 @@ func (r *RecordingRepository) GetUserStats(ctx context.Context) (*domain.UserSta
 	}
 
 	return stats, nil
+}
+
+func (r *RecordingRepository) CreateFeedback(ctx context.Context, fb *domain.TeacherFeedback) (*domain.TeacherFeedback, error) {
+	notesJSON, err := json.Marshal(fb.TimestampNotes)
+	if err != nil {
+		return nil, fmt.Errorf("marshal timestamp notes: %w", err)
+	}
+	err = r.pool.QueryRow(ctx, `
+		INSERT INTO teacher_feedbacks (
+			recording_id, teacher_name, rating, pronunciation_score, comment, timestamp_notes, status
+		)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6::jsonb, $7)
+		RETURNING id::text, created_at
+	`,
+		fb.RecordingID, fb.TeacherName, fb.Rating, fb.PronunciationScore, fb.Comment, string(notesJSON), fb.Status,
+	).Scan(&fb.ID, &fb.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("insert teacher feedback: %w", err)
+	}
+	return fb, nil
+}
+
+func (r *RecordingRepository) ListFeedbacks(ctx context.Context, recordingID string) ([]domain.TeacherFeedback, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT
+			id::text, recording_id::text, teacher_name, rating, pronunciation_score,
+			comment, timestamp_notes::text, status, created_at
+		FROM teacher_feedbacks
+		WHERE recording_id = $1::uuid
+		ORDER BY created_at DESC
+	`, recordingID)
+	if err != nil {
+		return nil, fmt.Errorf("query teacher feedbacks: %w", err)
+	}
+	defer rows.Close()
+
+	var list []domain.TeacherFeedback
+	for rows.Next() {
+		var fb domain.TeacherFeedback
+		var notesRaw string
+		if err := rows.Scan(
+			&fb.ID, &fb.RecordingID, &fb.TeacherName, &fb.Rating, &fb.PronunciationScore,
+			&fb.Comment, &notesRaw, &fb.Status, &fb.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan teacher feedback: %w", err)
+		}
+		if notesRaw != "" {
+			_ = json.Unmarshal([]byte(notesRaw), &fb.TimestampNotes)
+		}
+		list = append(list, fb)
+	}
+	return list, rows.Err()
+}
+
+func (r *RecordingRepository) DeleteFeedback(ctx context.Context, id string) error {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM teacher_feedbacks WHERE id = $1::uuid`, id)
+	if err != nil {
+		return fmt.Errorf("delete teacher feedback: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrFeedbackNotFound
+	}
+	return nil
 }

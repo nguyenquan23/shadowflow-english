@@ -9,8 +9,27 @@ import (
 var (
 	ErrRecordingNotFound = errors.New("recording not found")
 	ErrAudioNotFound     = errors.New("recording audio not found")
+	ErrFeedbackNotFound  = errors.New("teacher feedback not found")
 	ErrInvalidInput      = errors.New("invalid recording input")
 )
+
+type TimestampNote struct {
+	TimeSec float64 `json:"timeSec"`
+	Word    string  `json:"word"`
+	Note    string  `json:"note"`
+}
+
+type TeacherFeedback struct {
+	ID                 string
+	RecordingID        string
+	TeacherName        string
+	Rating             int32
+	PronunciationScore int32
+	Comment            string
+	TimestampNotes     []TimestampNote
+	Status             string
+	CreatedAt          time.Time
+}
 
 type Recording struct {
 	ID              string
@@ -30,6 +49,8 @@ type Recording struct {
 	WaveformPeaks   []float32
 	CoachingNote    string
 	CreatedAt       time.Time
+	FeedbackCount   int32
+	ReviewStatus    string
 }
 
 type UserStats struct {
@@ -52,6 +73,10 @@ type RecordingRepository interface {
 	Delete(ctx context.Context, id string) error
 	RecordPracticeMinute(ctx context.Context, minutes int32) error
 	GetUserStats(ctx context.Context) (*UserStats, error)
+
+	CreateFeedback(ctx context.Context, fb *TeacherFeedback) (*TeacherFeedback, error)
+	ListFeedbacks(ctx context.Context, recordingID string) ([]TeacherFeedback, error)
+	DeleteFeedback(ctx context.Context, id string) error
 }
 
 type AudioStorage interface {

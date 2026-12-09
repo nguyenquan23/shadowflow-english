@@ -73,6 +73,9 @@ func main() {
 		api.Post("/recordings", h.SaveRecording)
 		api.Get("/recordings/{id}/audio", h.GetRecordingAudio)
 		api.Delete("/recordings/{id}", h.DeleteRecording)
+		api.Get("/recordings/{id}/feedbacks", h.ListTeacherFeedbacks)
+		api.Post("/recordings/{id}/feedbacks", h.AddTeacherFeedback)
+		api.Delete("/feedbacks/{feedbackId}", h.DeleteTeacherFeedback)
 
 		api.Get("/stats", h.GetUserStats)
 	})

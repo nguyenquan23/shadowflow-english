@@ -209,6 +209,71 @@ func (h *HTTPHandler) DeleteRecording(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})
 }
 
+func (h *HTTPHandler) ListTeacherFeedbacks(w http.ResponseWriter, r *http.Request) {
+	recordingID := chi.URLParam(r, "id")
+	resp, err := h.clients.Recording.ListTeacherFeedbacks(r.Context(), &recordingv1.ListTeacherFeedbacksRequest{
+		RecordingId: recordingID,
+	})
+	if err != nil {
+		writeGRPCError(w, err)
+		return
+	}
+	items := make([]teacherFeedbackDTO, 0, len(resp.GetFeedbacks()))
+	for _, fb := range resp.GetFeedbacks() {
+		items = append(items, mapTeacherFeedbackDTO(fb))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"feedbacks": items})
+}
+
+type addTeacherFeedbackReq struct {
+	TeacherName        string             `json:"teacherName"`
+	Rating             int32              `json:"rating"`
+	PronunciationScore int32              `json:"pronunciationScore"`
+	Comment            string             `json:"comment"`
+	TimestampNotes     []timestampNoteDTO `json:"timestampNotes"`
+	Status             string             `json:"status"`
+}
+
+func (h *HTTPHandler) AddTeacherFeedback(w http.ResponseWriter, r *http.Request) {
+	recordingID := chi.URLParam(r, "id")
+	var body addTeacherFeedbackReq
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
+		return
+	}
+	protoNotes := make([]*recordingv1.TimestampNote, 0, len(body.TimestampNotes))
+	for _, n := range body.TimestampNotes {
+		protoNotes = append(protoNotes, &recordingv1.TimestampNote{
+			TimeSec: n.TimeSec,
+			Word:    n.Word,
+			Note:    n.Note,
+		})
+	}
+	resp, err := h.clients.Recording.AddTeacherFeedback(r.Context(), &recordingv1.AddTeacherFeedbackRequest{
+		RecordingId:        recordingID,
+		TeacherName:        body.TeacherName,
+		Rating:             body.Rating,
+		PronunciationScore: body.PronunciationScore,
+		Comment:            body.Comment,
+		TimestampNotes:     protoNotes,
+		Status:             body.Status,
+	})
+	if err != nil {
+		writeGRPCError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"feedback": mapTeacherFeedbackDTO(resp.GetFeedback())})
+}
+
+func (h *HTTPHandler) DeleteTeacherFeedback(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "feedbackId")
+	if _, err := h.clients.Recording.DeleteTeacherFeedback(r.Context(), &recordingv1.DeleteTeacherFeedbackRequest{Id: id}); err != nil {
+		writeGRPCError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+}
+
 func (h *HTTPHandler) GetUserStats(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.clients.Recording.GetUserStats(r.Context(), &recordingv1.GetUserStatsRequest{})
 	if err != nil {
@@ -277,6 +342,26 @@ type recordingDTO struct {
 	CoachingNote    string    `json:"coachingNote"`
 	CreatedAt       string    `json:"createdAt"`
 	HasAudio        bool      `json:"hasAudio"`
+	FeedbackCount   int32     `json:"feedbackCount"`
+	ReviewStatus    string    `json:"reviewStatus"`
+}
+
+type timestampNoteDTO struct {
+	TimeSec float64 `json:"timeSec"`
+	Word    string  `json:"word"`
+	Note    string  `json:"note"`
+}
+
+type teacherFeedbackDTO struct {
+	ID                 string             `json:"id"`
+	RecordingID        string             `json:"recordingId"`
+	TeacherName        string             `json:"teacherName"`
+	Rating             int32              `json:"rating"`
+	PronunciationScore int32              `json:"pronunciationScore"`
+	Comment            string             `json:"comment"`
+	TimestampNotes     []timestampNoteDTO `json:"timestampNotes"`
+	Status             string             `json:"status"`
+	CreatedAt          string             `json:"createdAt"`
 }
 
 func mapLessonDTO(l *lessonv1.Lesson) lessonDTO {
@@ -337,6 +422,30 @@ func mapRecordingDTO(r *recordingv1.Recording) recordingDTO {
 		CoachingNote:    r.GetCoachingNote(),
 		CreatedAt:       r.GetCreatedAt(),
 		HasAudio:        r.GetHasAudio(),
+		FeedbackCount:   r.GetFeedbackCount(),
+		ReviewStatus:    r.GetReviewStatus(),
+	}
+}
+
+func mapTeacherFeedbackDTO(fb *recordingv1.TeacherFeedback) teacherFeedbackDTO {
+	notes := make([]timestampNoteDTO, 0, len(fb.GetTimestampNotes()))
+	for _, n := range fb.GetTimestampNotes() {
+		notes = append(notes, timestampNoteDTO{
+			TimeSec: n.GetTimeSec(),
+			Word:    n.GetWord(),
+			Note:    n.GetNote(),
+		})
+	}
+	return teacherFeedbackDTO{
+		ID:                 fb.GetId(),
+		RecordingID:        fb.GetRecordingId(),
+		TeacherName:        fb.GetTeacherName(),
+		Rating:             fb.GetRating(),
+		PronunciationScore: fb.GetPronunciationScore(),
+		Comment:            fb.GetComment(),
+		TimestampNotes:     notes,
+		Status:             fb.GetStatus(),
+		CreatedAt:          fb.GetCreatedAt(),
 	}
 }
 

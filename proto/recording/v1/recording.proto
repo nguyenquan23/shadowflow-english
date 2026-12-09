@@ -10,6 +10,59 @@ service RecordingService {
   rpc GetRecordingAudio(GetRecordingAudioRequest) returns (GetRecordingAudioResponse);
   rpc DeleteRecording(DeleteRecordingRequest) returns (DeleteRecordingResponse);
   rpc GetUserStats(GetUserStatsRequest) returns (GetUserStatsResponse);
+
+  // Teacher review & timestamped feedback RPCs
+  rpc AddTeacherFeedback(AddTeacherFeedbackRequest) returns (AddTeacherFeedbackResponse);
+  rpc ListTeacherFeedbacks(ListTeacherFeedbacksRequest) returns (ListTeacherFeedbacksResponse);
+  rpc DeleteTeacherFeedback(DeleteTeacherFeedbackRequest) returns (DeleteTeacherFeedbackResponse);
+}
+
+message TimestampNote {
+  double time_sec = 1;
+  string word = 2;
+  string note = 3;
+}
+
+message TeacherFeedback {
+  string id = 1;
+  string recording_id = 2;
+  string teacher_name = 3;
+  int32 rating = 4;
+  int32 pronunciation_score = 5;
+  string comment = 6;
+  repeated TimestampNote timestamp_notes = 7;
+  string status = 8;
+  string created_at = 9;
+}
+
+message AddTeacherFeedbackRequest {
+  string recording_id = 1;
+  string teacher_name = 2;
+  int32 rating = 3;
+  int32 pronunciation_score = 4;
+  string comment = 5;
+  repeated TimestampNote timestamp_notes = 6;
+  string status = 7;
+}
+
+message AddTeacherFeedbackResponse {
+  TeacherFeedback feedback = 1;
+}
+
+message ListTeacherFeedbacksRequest {
+  string recording_id = 1;
+}
+
+message ListTeacherFeedbacksResponse {
+  repeated TeacherFeedback feedbacks = 1;
+}
+
+message DeleteTeacherFeedbackRequest {
+  string id = 1;
+}
+
+message DeleteTeacherFeedbackResponse {
+  bool deleted = 1;
 }
 
 message Recording {
@@ -30,6 +83,8 @@ message Recording {
   string coaching_note = 15;
   string created_at = 16;
   bool has_audio = 17;
+  int32 feedback_count = 18;
+  string review_status = 19;
 }
 
 message SaveRecordingRequest {

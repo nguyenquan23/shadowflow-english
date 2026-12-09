@@ -25,6 +25,27 @@ export interface Lesson {
   transcript: TranscriptLine[];
 }
 
+export type ReviewStatus = "pending" | "needs_practice" | "good" | "excellent";
+export type FeedbackStatus = "needs_practice" | "good" | "excellent";
+
+export interface TimestampNote {
+  timeSec: number;
+  word: string;
+  note: string;
+}
+
+export interface TeacherFeedback {
+  id: string;
+  recordingId: string;
+  teacherName: string;
+  rating: number;
+  pronunciationScore: number;
+  comment: string;
+  timestampNotes: TimestampNote[];
+  status: FeedbackStatus;
+  createdAt: string;
+}
+
 export interface Recording {
   id: string;
   lessonId: string;
@@ -43,6 +64,8 @@ export interface Recording {
   coachingNote: string;
   createdAt: string;
   hasAudio: boolean;
+  feedbackCount?: number;
+  reviewStatus?: ReviewStatus;
   localAudioUrl?: string;
 }
 

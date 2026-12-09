@@ -53,6 +53,7 @@ export function RecordingsTable({ recordings }: RecordingsTableProps) {
               <th className="px-3 py-2.5">Thời gian</th>
               <th className="px-3 py-2.5">Sóng âm</th>
               <th className="px-3 py-2.5">Độ khớp</th>
+              <th className="px-3 py-2.5">Cô nhận xét</th>
               <th className="rounded-r-[var(--radius-sm)] px-3 py-2.5 text-right">Thao tác</th>
             </tr>
           </thead>
@@ -102,6 +103,17 @@ export function RecordingsTable({ recordings }: RecordingsTableProps) {
                     <Badge tone={rec.overallScore >= 85 ? "emerald" : "amber"}>
                       {rec.overallScore}% Khớp
                     </Badge>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {(rec.feedbackCount ?? 0) > 0 ? (
+                      <Link href="/teacher">
+                        <Badge tone="indigo">Đã nhận xét ({rec.feedbackCount})</Badge>
+                      </Link>
+                    ) : (
+                      <Link href="/teacher">
+                        <Badge tone="neutral">Chờ cô chấm</Badge>
+                      </Link>
+                    )}
                   </td>
                   <td className="px-3 py-3.5 text-right">
                     <Link href={`/studio/${rec.lessonId}`}>

@@ -89,7 +89,54 @@ func (s *Server) GetUserStats(ctx context.Context, _ *recordingv1.GetUserStatsRe
 	}, nil
 }
 
+func (s *Server) AddTeacherFeedback(ctx context.Context, req *recordingv1.AddTeacherFeedbackRequest) (*recordingv1.AddTeacherFeedbackResponse, error) {
+	notes := make([]domain.TimestampNote, 0, len(req.GetTimestampNotes()))
+	for _, n := range req.GetTimestampNotes() {
+		notes = append(notes, domain.TimestampNote{
+			TimeSec: n.GetTimeSec(),
+			Word:    n.GetWord(),
+			Note:    n.GetNote(),
+		})
+	}
+	fb, err := s.uc.AddTeacherFeedback(ctx, usecase.AddTeacherFeedbackInput{
+		RecordingID:        req.GetRecordingId(),
+		TeacherName:        req.GetTeacherName(),
+		Rating:             req.GetRating(),
+		PronunciationScore: req.GetPronunciationScore(),
+		Comment:            req.GetComment(),
+		TimestampNotes:     notes,
+		Status:             req.GetStatus(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &recordingv1.AddTeacherFeedbackResponse{Feedback: toProtoFeedback(fb)}, nil
+}
+
+func (s *Server) ListTeacherFeedbacks(ctx context.Context, req *recordingv1.ListTeacherFeedbacksRequest) (*recordingv1.ListTeacherFeedbacksResponse, error) {
+	items, err := s.uc.ListTeacherFeedbacks(ctx, req.GetRecordingId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*recordingv1.TeacherFeedback, 0, len(items))
+	for i := range items {
+		out = append(out, toProtoFeedback(&items[i]))
+	}
+	return &recordingv1.ListTeacherFeedbacksResponse{Feedbacks: out}, nil
+}
+
+func (s *Server) DeleteTeacherFeedback(ctx context.Context, req *recordingv1.DeleteTeacherFeedbackRequest) (*recordingv1.DeleteTeacherFeedbackResponse, error) {
+	if err := s.uc.DeleteTeacherFeedback(ctx, req.GetId()); err != nil {
+		return nil, mapError(err)
+	}
+	return &recordingv1.DeleteTeacherFeedbackResponse{Deleted: true}, nil
+}
+
 func toProtoRecording(r *domain.Recording) *recordingv1.Recording {
+	reviewStatus := r.ReviewStatus
+	if reviewStatus == "" {
+		reviewStatus = "pending"
+	}
 	return &recordingv1.Recording{
 		Id:              r.ID,
 		LessonId:        r.LessonID,
@@ -108,12 +155,36 @@ func toProtoRecording(r *domain.Recording) *recordingv1.Recording {
 		CoachingNote:    r.CoachingNote,
 		CreatedAt:       r.CreatedAt.Format(time.RFC3339),
 		HasAudio:        r.AudioPath != "",
+		FeedbackCount:   r.FeedbackCount,
+		ReviewStatus:    reviewStatus,
+	}
+}
+
+func toProtoFeedback(fb *domain.TeacherFeedback) *recordingv1.TeacherFeedback {
+	notes := make([]*recordingv1.TimestampNote, 0, len(fb.TimestampNotes))
+	for _, n := range fb.TimestampNotes {
+		notes = append(notes, &recordingv1.TimestampNote{
+			TimeSec: n.TimeSec,
+			Word:    n.Word,
+			Note:    n.Note,
+		})
+	}
+	return &recordingv1.TeacherFeedback{
+		Id:                 fb.ID,
+		RecordingId:        fb.RecordingID,
+		TeacherName:        fb.TeacherName,
+		Rating:             fb.Rating,
+		PronunciationScore: fb.PronunciationScore,
+		Comment:            fb.Comment,
+		TimestampNotes:     notes,
+		Status:             fb.Status,
+		CreatedAt:          fb.CreatedAt.Format(time.RFC3339),
 	}
 }
 
 func mapError(err error) error {
 	switch {
-	case errors.Is(err, domain.ErrRecordingNotFound), errors.Is(err, domain.ErrAudioNotFound):
+	case errors.Is(err, domain.ErrRecordingNotFound), errors.Is(err, domain.ErrAudioNotFound), errors.Is(err, domain.ErrFeedbackNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, domain.ErrInvalidInput):
 		return status.Error(codes.InvalidArgument, err.Error())

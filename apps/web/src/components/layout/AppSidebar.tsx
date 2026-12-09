@@ -16,7 +16,7 @@ export function AppSidebar({ stats }: AppSidebarProps) {
   const navItems = [
     { label: "Tổng quan", href: "/dashboard", icon: HomeIcon, active: pathname === "/dashboard" },
     { label: "Phòng Shadowing", href: "/studio/11111111-1111-1111-1111-111111111101", icon: MicIcon, active: pathname.startsWith("/studio") },
-    { label: "Kho bài học", href: "/#library", icon: BookIcon, active: false },
+    { label: "Góc Giáo Viên", href: "/teacher", icon: BookIcon, active: pathname.startsWith("/teacher") },
     { label: `Bản thu của tôi (${stats.totalRecordings})`, href: "/dashboard#recordings", icon: FolderIcon, active: false },
     { label: "Trang chủ", href: "/", icon: FlameIcon, active: pathname === "/" },
   ];

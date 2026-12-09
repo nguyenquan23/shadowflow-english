@@ -1,4 +1,4 @@
-import type { Lesson, Recording, UserStats } from "@/types/shadowing";
+import type { Lesson, Recording, TeacherFeedback, UserStats } from "@/types/shadowing";
 
 export const SEED_LESSONS: Lesson[] = [
   {
@@ -199,6 +199,8 @@ export const SEED_RECORDINGS: Recording[] = [
     coachingNote: "Khớp nhịp và ngữ điệu rất tự nhiên! Tăng +8% so với Take #2.",
     createdAt: new Date(Date.now() - 5 * 60000).toISOString(),
     hasAudio: false,
+    feedbackCount: 1,
+    reviewStatus: "excellent",
   },
   {
     id: "22222222-2222-2222-2222-222222222202",
@@ -218,6 +220,8 @@ export const SEED_RECORDINGS: Recording[] = [
     coachingNote: "Nhịp điệu tiến bộ rõ rệt! Nhấn âm cuối /z/ ở từ 'please' rõ hơn chút nữa.",
     createdAt: new Date(Date.now() - 15 * 60000).toISOString(),
     hasAudio: false,
+    feedbackCount: 1,
+    reviewStatus: "good",
   },
   {
     id: "22222222-2222-2222-2222-222222222201",
@@ -237,6 +241,41 @@ export const SEED_RECORDINGS: Recording[] = [
     coachingNote: "Chú ý nối âm 'Could I' và giữ nhịp ổn định ở cuối câu.",
     createdAt: new Date(Date.now() - 86400000).toISOString(),
     hasAudio: false,
+    feedbackCount: 0,
+    reviewStatus: "pending",
+  },
+];
+
+export const SEED_FEEDBACKS: TeacherFeedback[] = [
+  {
+    id: "33333333-3333-3333-3333-333333333301",
+    recordingId: "22222222-2222-2222-2222-222222222203",
+    teacherName: "Cô Minh Anh",
+    rating: 5,
+    pronunciationScore: 93,
+    comment:
+      'Em đọc đuổi theo nhịp rất mượt và tự nhiên! Phần nối âm "Could I" và trọng âm từ "latte" chuẩn giọng Mỹ. Chỉ cần giữ âm cuối /z/ ở từ "please" ngân nhẹ thêm một chút là hoàn hảo.',
+    timestampNotes: [
+      { timeSec: 0.8, word: "Could I", note: "Nối âm /kʊdaɪ/ rất tự nhiên, đúng nhịp người bản xứ." },
+      { timeSec: 2.6, word: "iced oat latte", note: "Trọng âm rơi chuẩn vào âm tiết đầu của latte." },
+      { timeSec: 3.8, word: "please", note: "Nhấn nhẹ âm cuối /z/ rõ hơn một chút nữa nhé." },
+    ],
+    status: "excellent",
+    createdAt: new Date(Date.now() - 2 * 60000).toISOString(),
+  },
+  {
+    id: "33333333-3333-3333-3333-333333333302",
+    recordingId: "22222222-2222-2222-2222-222222222202",
+    teacherName: "Cô Minh Anh",
+    rating: 4,
+    pronunciationScore: 85,
+    comment:
+      'Tiến bộ rõ so với Take #1! Tốc độ đã sát video gốc hơn, tuy nhiên đoạn giữa câu hơi bị ngập ngừng trước từ "oat". Em lặp đoạn A-B thêm 2 lần sẽ trôi chảy hẳn.',
+    timestampNotes: [
+      { timeSec: 1.9, word: "an iced oat", note: "Giữ hơi đều, tránh ngắt quãng giữa iced và oat." },
+    ],
+    status: "good",
+    createdAt: new Date(Date.now() - 10 * 60000).toISOString(),
   },
 ];
 

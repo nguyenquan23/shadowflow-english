@@ -70,6 +70,21 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
     recordings_count INT NOT NULL DEFAULT 0 CHECK (recordings_count >= 0)
 );
 
+CREATE TABLE IF NOT EXISTS teacher_feedbacks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    recording_id UUID NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
+    teacher_name TEXT NOT NULL DEFAULT 'Cô Minh Anh',
+    rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    pronunciation_score INT NOT NULL CHECK (pronunciation_score BETWEEN 0 AND 100),
+    comment TEXT NOT NULL,
+    timestamp_notes JSONB NOT NULL DEFAULT '[]'::jsonb,
+    status VARCHAR(24) NOT NULL DEFAULT 'good' CHECK (status IN ('needs_practice', 'good', 'excellent')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_teacher_feedbacks_recording
+    ON teacher_feedbacks(recording_id, created_at DESC);
+
 -- ============================================================
 -- 3. SEED DATA (Matches Figma ShadowFlow Screens)
 -- ============================================================

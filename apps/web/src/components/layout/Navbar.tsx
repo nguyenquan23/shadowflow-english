@@ -9,7 +9,7 @@ const NAV_LINKS = [
   { label: "Luyện Shadowing", href: "/studio/11111111-1111-1111-1111-111111111101" },
   { label: "Kho bài học", href: "/#library" },
   { label: "Bản thu của tôi", href: "/dashboard" },
-  { label: "Cách hoạt động", href: "/#how-it-works" },
+  { label: "Góc Giáo Viên", href: "/teacher" },
 ];
 
 export function Navbar() {

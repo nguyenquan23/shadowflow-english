@@ -12,11 +12,12 @@ import { TranscriptList } from "@/components/features/TranscriptList";
 import { DualWaveformDeck } from "@/components/features/DualWaveformDeck";
 import { ScoreAnalysisCard } from "@/components/features/ScoreAnalysisCard";
 import { RecordingRow } from "@/components/features/RecordingRow";
+import { TeacherFeedbackList } from "@/components/features/TeacherFeedbackList";
 import { useYouTubePlayer } from "@/hooks/useYouTubePlayer";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { shadowflowApi } from "@/lib/api/shadowflowApi";
 import { SEED_LESSONS, SEED_STATS } from "@/lib/seedData";
-import type { Lesson, Recording, TranscriptLine, UserStats } from "@/types/shadowing";
+import type { Lesson, Recording, TeacherFeedback, TranscriptLine, UserStats } from "@/types/shadowing";
 
 export default function ShadowingStudioPage() {
   const params = useParams<{ id: string }>();
@@ -28,6 +29,7 @@ export default function ShadowingStudioPage() {
   const [stats, setStats] = useState<UserStats>(SEED_STATS);
   const [activeLineIdx, setActiveLineIdx] = useState(1);
   const [selectedRec, setSelectedRec] = useState<Recording | null>(null);
+  const [teacherFeedbacks, setTeacherFeedbacks] = useState<TeacherFeedback[]>([]);
   const [loopSegment, setLoopSegment] = useState(true);
   const [autoPause, setAutoPause] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -57,6 +59,20 @@ export default function ShadowingStudioPage() {
       cancelled = true;
     };
   }, [lessonId]);
+
+  useEffect(() => {
+    if (!selectedRec?.id) {
+      setTeacherFeedbacks([]);
+      return;
+    }
+    let cancelled = false;
+    shadowflowApi.listTeacherFeedbacks(selectedRec.id).then(({ feedbacks }) => {
+      if (!cancelled) setTeacherFeedbacks(feedbacks);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRec?.id]);
 
   const activeLine: TranscriptLine | null = lesson.transcript[activeLineIdx] ?? lesson.transcript[0] ?? null;
 
@@ -252,6 +268,24 @@ export default function ShadowingStudioPage() {
         {/* Right Sidebar Column */}
         <div className="space-y-5">
           <ScoreAnalysisCard recording={selectedRec} />
+
+          {/* Teacher Feedback Card for Selected Take */}
+          <Card elevation="sm" borderTone="brand" className="space-y-3.5 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[17px] font-semibold text-[var(--color-text-primary)]">
+                Nhận xét của Cô giáo ({teacherFeedbacks.length})
+              </h3>
+              <Link href="/teacher">
+                <Button variant="secondary" size="sm">
+                  Góc Cô giáo
+                </Button>
+              </Link>
+            </div>
+            <TeacherFeedbackList
+              feedbacks={teacherFeedbacks}
+              emptyText="Bản thu này đang chờ cô giáo nhận xét. Cô có thể vào Góc Cô giáo để nghe và chấm điểm trực tiếp."
+            />
+          </Card>
 
           <Card elevation="sm" className="space-y-3.5 p-5">
             <div className="flex items-center justify-between">
