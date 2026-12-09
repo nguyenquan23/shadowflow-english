@@ -1,0 +1,39 @@
+# Multi-stage Dockerfile for Render Free/Starter Web Service
+# Runs all 3 Go binaries (lesson-service, recording-service, api-gateway) communicating over gRPC loopback.
+FROM golang:1.23-alpine AS builder
+
+RUN apk add --no-cache protobuf protobuf-dev git
+
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.35.1 && \
+    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1
+
+WORKDIR /workspace
+COPY proto ./proto
+COPY services ./services
+
+WORKDIR /workspace/services
+
+RUN mkdir -p gen && \
+    protoc -I ../proto \
+      --go_out=gen --go_opt=paths=source_relative \
+      --go-grpc_out=gen --go-grpc_opt=paths=source_relative \
+      lesson/v1/lesson.proto \
+      recording/v1/recording.proto
+
+RUN go mod tidy && \
+    go test ./... && \
+    CGO_ENABLED=0 GOOS=linux go build -o /out/lesson-service ./lesson-service/cmd/server && \
+    CGO_ENABLED=0 GOOS=linux go build -o /out/recording-service ./recording-service/cmd/server && \
+    CGO_ENABLED=0 GOOS=linux go build -o /out/api-gateway ./api-gateway/cmd/server
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata
+WORKDIR /app
+COPY --from=builder /out/lesson-service /app/lesson-service
+COPY --from=builder /out/recording-service /app/recording-service
+COPY --from=builder /out/api-gateway /app/api-gateway
+COPY services/render-entrypoint.sh /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+
+EXPOSE 8080
+ENTRYPOINT ["/app/entrypoint.sh"]

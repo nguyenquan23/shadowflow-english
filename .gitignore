@@ -1,0 +1,18 @@
+# Dependencies & Builds
+node_modules/
+apps/web/.next/
+apps/web/out/
+services/gen/
+.netlify/
+apps/web/.netlify/
+
+# Environment & Local Data
+.env
+.env.local
+apps/web/.env.local
+data/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,74 @@
+/* ShadowFlow Design System Tokens — 1:1 synced with Figma Variables */
+:root {
+  /* Primitives */
+  --prim-white: #ffffff;
+  --prim-slate-50: #f8fafc;
+  --prim-slate-100: #f1f5f9;
+  --prim-slate-200: #e2e8f0;
+  --prim-slate-300: #cbd5e1;
+  --prim-slate-400: #94a3b8;
+  --prim-slate-500: #64748b;
+  --prim-slate-600: #475569;
+  --prim-slate-700: #334155;
+  --prim-slate-800: #1e293b;
+  --prim-slate-900: #0f172a;
+  --prim-indigo-50: #eef2ff;
+  --prim-indigo-100: #e0e7ff;
+  --prim-indigo-200: #c7d2fe;
+  --prim-indigo-500: #6366f1;
+  --prim-indigo-600: #4f46e5;
+  --prim-indigo-700: #4338ca;
+  --prim-indigo-950: #1e1b4b;
+  --prim-amber-50: #fffbeb;
+  --prim-amber-500: #f59e0b;
+  --prim-amber-600: #d97706;
+  --prim-orange-50: #fff7ed;
+  --prim-orange-500: #f97316;
+  --prim-emerald-50: #ecfdf5;
+  --prim-emerald-600: #059669;
+  --prim-rose-50: #fff1f2;
+  --prim-rose-600: #e11d48;
+
+  /* Semantic Colors */
+  --color-bg-canvas: var(--prim-slate-50);
+  --color-bg-surface: var(--prim-white);
+  --color-bg-subtle: var(--prim-slate-100);
+  --color-bg-brand-soft: var(--prim-indigo-50);
+  --color-bg-brand-muted: var(--prim-indigo-100);
+  --color-bg-accent-soft: var(--prim-orange-50);
+  --color-bg-amber-soft: var(--prim-amber-50);
+  --color-bg-success-soft: var(--prim-emerald-50);
+  --color-bg-record-soft: var(--prim-rose-50);
+  --color-bg-stage-dark: var(--prim-indigo-950);
+
+  --color-brand-primary: var(--prim-indigo-600);
+  --color-brand-hover: var(--prim-indigo-700);
+  --color-brand-light: var(--prim-indigo-500);
+  --color-accent-orange: var(--prim-orange-500);
+  --color-accent-amber: var(--prim-amber-500);
+  --color-accent-amber-dark: var(--prim-amber-600);
+  --color-status-success: var(--prim-emerald-600);
+  --color-status-record: var(--prim-rose-600);
+
+  --color-text-primary: var(--prim-slate-900);
+  --color-text-secondary: var(--prim-slate-600);
+  --color-text-muted: var(--prim-slate-500);
+  --color-text-on-dark: var(--prim-white);
+  --color-text-on-dark-muted: var(--prim-indigo-200);
+
+  --color-border-default: var(--prim-slate-200);
+  --color-border-brand: var(--prim-indigo-200);
+  --color-border-strong: var(--prim-slate-300);
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+
+  /* Elevation Shadows */
+  --shadow-card-sm: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-studio-lg: 0 16px 40px -4px rgba(79, 70, 229, 0.09), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-record-glow: 0 6px 18px rgba(225, 29, 72, 0.3);
+}

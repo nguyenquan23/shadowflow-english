@@ -1,0 +1,205 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"shadowflow/recording-service/internal/domain"
+)
+
+type RecordingRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewRecordingRepository(pool *pgxpool.Pool) *RecordingRepository {
+	return &RecordingRepository{pool: pool}
+}
+
+func (r *RecordingRepository) NextTakeNumber(ctx context.Context, lessonID string) (int32, error) {
+	var next int32
+	err := r.pool.QueryRow(ctx, `
+		SELECT COALESCE(MAX(take_number), 0) + 1
+		FROM recordings
+		WHERE lesson_id = $1::uuid
+	`, lessonID).Scan(&next)
+	if err != nil {
+		return 0, fmt.Errorf("query next take number: %w", err)
+	}
+	return next, nil
+}
+
+func (r *RecordingRepository) Create(ctx context.Context, rec *domain.Recording) (*domain.Recording, error) {
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO recordings (
+			lesson_id, lesson_title, accent, take_number, line_index, total_lines,
+			duration_ms, mime_type, audio_path, overall_score, timing_score,
+			intonation_score, clarity_score, waveform_peaks, coaching_note
+		)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		RETURNING id::text, created_at
+	`,
+		rec.LessonID, rec.LessonTitle, rec.Accent, rec.TakeNumber, rec.LineIndex, rec.TotalLines,
+		rec.DurationMS, rec.MimeType, rec.AudioPath, rec.OverallScore, rec.TimingScore,
+		rec.IntonationScore, rec.ClarityScore, rec.WaveformPeaks, rec.CoachingNote,
+	).Scan(&rec.ID, &rec.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("insert recording: %w", err)
+	}
+	return rec, nil
+}
+
+func (r *RecordingRepository) List(ctx context.Context, lessonID string, limit int32) ([]domain.Recording, error) {
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if lessonID != "" {
+		rows, err = r.pool.Query(ctx, `
+			SELECT
+				id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
+				duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
+				clarity_score, waveform_peaks, coaching_note, created_at
+			FROM recordings
+			WHERE lesson_id = $1::uuid
+			ORDER BY created_at DESC
+			LIMIT $2
+		`, lessonID, limit)
+	} else {
+		rows, err = r.pool.Query(ctx, `
+			SELECT
+				id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
+				duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
+				clarity_score, waveform_peaks, coaching_note, created_at
+			FROM recordings
+			ORDER BY created_at DESC
+			LIMIT $1
+		`, limit)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query recordings: %w", err)
+	}
+	defer rows.Close()
+
+	var recs []domain.Recording
+	for rows.Next() {
+		var rec domain.Recording
+		if err := rows.Scan(
+			&rec.ID, &rec.LessonID, &rec.LessonTitle, &rec.Accent, &rec.TakeNumber, &rec.LineIndex, &rec.TotalLines,
+			&rec.DurationMS, &rec.MimeType, &rec.AudioPath, &rec.OverallScore, &rec.TimingScore, &rec.IntonationScore,
+			&rec.ClarityScore, &rec.WaveformPeaks, &rec.CoachingNote, &rec.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan recording: %w", err)
+		}
+		recs = append(recs, rec)
+	}
+	return recs, rows.Err()
+}
+
+func (r *RecordingRepository) GetByID(ctx context.Context, id string) (*domain.Recording, error) {
+	var rec domain.Recording
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			id::text, lesson_id::text, lesson_title, accent, take_number, line_index, total_lines,
+			duration_ms, mime_type, audio_path, overall_score, timing_score, intonation_score,
+			clarity_score, waveform_peaks, coaching_note, created_at
+		FROM recordings
+		WHERE id = $1::uuid
+	`, id).Scan(
+		&rec.ID, &rec.LessonID, &rec.LessonTitle, &rec.Accent, &rec.TakeNumber, &rec.LineIndex, &rec.TotalLines,
+		&rec.DurationMS, &rec.MimeType, &rec.AudioPath, &rec.OverallScore, &rec.TimingScore, &rec.IntonationScore,
+		&rec.ClarityScore, &rec.WaveformPeaks, &rec.CoachingNote, &rec.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrRecordingNotFound
+		}
+		return nil, fmt.Errorf("query recording by id: %w", err)
+	}
+	return &rec, nil
+}
+
+func (r *RecordingRepository) Delete(ctx context.Context, id string) error {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM recordings WHERE id = $1::uuid`, id)
+	if err != nil {
+		return fmt.Errorf("delete recording: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrRecordingNotFound
+	}
+	return nil
+}
+
+func (r *RecordingRepository) RecordPracticeMinute(ctx context.Context, minutes int32) error {
+	_, err := r.pool.Exec(ctx, `
+		INSERT INTO practice_sessions (practice_date, minutes_practiced, recordings_count)
+		VALUES (CURRENT_DATE, $1, 1)
+		ON CONFLICT (practice_date)
+		DO UPDATE SET
+			minutes_practiced = practice_sessions.minutes_practiced + EXCLUDED.minutes_practiced,
+			recordings_count = practice_sessions.recordings_count + 1
+	`, minutes)
+	if err != nil {
+		return fmt.Errorf("upsert practice session: %w", err)
+	}
+	return nil
+}
+
+func (r *RecordingRepository) GetUserStats(ctx context.Context) (*domain.UserStats, error) {
+	stats := &domain.UserStats{
+		WeeklyGoalMinutes: 105,
+		DailyGoalMinutes:  15,
+		WeekActivity:      make([]bool, 7),
+	}
+
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			COUNT(*)::int,
+			COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE)::int,
+			COALESCE(ROUND(AVG(overall_score))::int, 0)
+		FROM recordings
+	`).Scan(&stats.TotalRecordings, &stats.TodayRecordings, &stats.AvgMatchScore)
+	if err != nil {
+		return nil, fmt.Errorf("query recording aggregates: %w", err)
+	}
+
+	err = r.pool.QueryRow(ctx, `
+		SELECT
+			COALESCE(SUM(minutes_practiced) FILTER (WHERE practice_date >= CURRENT_DATE - 6), 0)::int,
+			COALESCE(SUM(minutes_practiced) FILTER (WHERE practice_date = CURRENT_DATE), 0)::int,
+			COUNT(*)::int
+		FROM practice_sessions
+		WHERE practice_date >= CURRENT_DATE - 30
+	`).Scan(&stats.WeeklyMinutes, &stats.TodayMinutes, &stats.StreakDays)
+	if err != nil {
+		return nil, fmt.Errorf("query practice aggregates: %w", err)
+	}
+
+	rows, err := r.pool.Query(ctx, `
+		SELECT practice_date
+		FROM practice_sessions
+		WHERE practice_date >= CURRENT_DATE - 6
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("query weekly activity: %w", err)
+	}
+	defer rows.Close()
+
+	activeDates := make(map[string]bool)
+	for rows.Next() {
+		var d time.Time
+		if scanErr := rows.Scan(&d); scanErr == nil {
+			activeDates[d.Format("2006-01-02")] = true
+		}
+	}
+	today := time.Now()
+	for i := 0; i < 7; i++ {
+		day := today.AddDate(0, 0, -(6 - i)).Format("2006-01-02")
+		stats.WeekActivity[i] = activeDates[day]
+	}
+
+	return stats, nil
+}

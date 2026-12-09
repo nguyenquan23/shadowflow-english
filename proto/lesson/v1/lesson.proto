@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package shadowflow.lesson.v1;
+
+option go_package = "shadowflow/gen/lesson/v1;lessonv1";
+
+service LessonService {
+  rpc ListLessons(ListLessonsRequest) returns (ListLessonsResponse);
+  rpc GetLesson(GetLessonRequest) returns (GetLessonResponse);
+  rpc ImportYouTubeLesson(ImportYouTubeLessonRequest) returns (ImportYouTubeLessonResponse);
+  rpc UpdateTranscript(UpdateTranscriptRequest) returns (UpdateTranscriptResponse);
+}
+
+message TranscriptLine {
+  string id = 1;
+  int32 line_index = 2;
+  double start_sec = 3;
+  double end_sec = 4;
+  string text_en = 5;
+  string phonetics = 6;
+  string text_vi = 7;
+}
+
+message Lesson {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string youtube_video_id = 4;
+  string youtube_url = 5;
+  string channel_name = 6;
+  string level = 7;
+  string accent = 8;
+  string category = 9;
+  int32 duration_sec = 10;
+  int32 learner_count = 11;
+  int32 sentence_count = 12;
+  string created_at = 13;
+  repeated TranscriptLine transcript = 14;
+}
+
+message ListLessonsRequest {
+  string category = 1;
+  string accent = 2;
+  string search = 3;
+}
+
+message ListLessonsResponse {
+  repeated Lesson lessons = 1;
+}
+
+message GetLessonRequest {
+  string id = 1;
+}
+
+message GetLessonResponse {
+  Lesson lesson = 1;
+}
+
+message ImportYouTubeLessonRequest {
+  string youtube_url = 1;
+  string title = 2;
+  string description = 3;
+  string level = 4;
+  string accent = 5;
+  string category = 6;
+}
+
+message ImportYouTubeLessonResponse {
+  Lesson lesson = 1;
+}
+
+message UpdateTranscriptRequest {
+  string lesson_id = 1;
+  repeated TranscriptLine lines = 2;
+}
+
+message UpdateTranscriptResponse {
+  repeated TranscriptLine lines = 1;
+}

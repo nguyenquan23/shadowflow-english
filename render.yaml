@@ -1,0 +1,25 @@
+services:
+  # Render Free-Tier Blueprint ($0/month):
+  # Runs lesson-service (:50051 gRPC), recording-service (:50052 gRPC), and api-gateway ($PORT HTTP)
+  # connected to Supabase PostgreSQL + Supabase Storage.
+  - type: web
+    name: shadowflow-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./services/Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Paste Supabase Connection Pooler (IPv4, port 6543, ?sslmode=require) URI in Render Dashboard
+      - key: SUPABASE_URL
+        value: https://wxdrwuqpsiffbdudyaac.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false # Paste Supabase service_role secret key in Render Dashboard (never expose to frontend)
+      - key: SUPABASE_STORAGE_BUCKET
+        value: recordings
+      - key: CORS_ORIGINS
+        value: https://shadowflow-english-bddv.netlify.app,http://localhost:3000
+      - key: ALLOW_NETLIFY_PREVIEWS
+        value: "true"

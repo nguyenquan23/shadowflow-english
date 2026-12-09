@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shadowflow-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shadowflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shadowflow}
+      POSTGRES_DB: ${POSTGRES_DB:-shadowflow}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shadowflow -d shadowflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  lesson-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE_NAME: lesson-service
+    container_name: shadowflow-lesson-service
+    environment:
+      GRPC_PORT: "50051"
+      DATABASE_URL: postgres://shadowflow:shadowflow@postgres:5432/shadowflow?sslmode=disable
+    ports:
+      - "50051:50051"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  recording-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE_NAME: recording-service
+    container_name: shadowflow-recording-service
+    environment:
+      GRPC_PORT: "50052"
+      DATABASE_URL: postgres://shadowflow:shadowflow@postgres:5432/shadowflow?sslmode=disable
+      AUDIO_STORAGE_DIR: /data/recordings
+    ports:
+      - "50052:50052"
+    volumes:
+      - recordings_data:/data/recordings
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE_NAME: api-gateway
+    container_name: shadowflow-api-gateway
+    environment:
+      HTTP_PORT: "8080"
+      LESSON_GRPC_ADDR: lesson-service:50051
+      RECORDING_GRPC_ADDR: recording-service:50052
+      CORS_ORIGIN: http://localhost:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - lesson-service
+      - recording-service
+
+volumes:
+  pgdata:
+  recordings_data:
