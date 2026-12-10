@@ -85,9 +85,13 @@ export function StudioWorkspace({ lessonId }: StudioWorkspaceProps) {
             <TranscriptList
               lines={session.lesson.transcript}
               activeIndex={session.activeLineIdx}
+              videoDurationSec={session.yt.duration || session.lesson.durationSec}
+              currentVideoSec={session.yt.currentTime}
               completedScores={session.completedScores}
               onSelectLine={session.handleSelectLine}
               onAddLine={session.handleAddLine}
+              onDeleteLine={session.handleDeleteLine}
+              onAutoSplitVideo={session.handleAutoSplitVideo}
             />
           </Card>
 

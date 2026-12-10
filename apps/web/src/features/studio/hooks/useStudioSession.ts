@@ -178,11 +178,54 @@ export function useStudioSession(lessonId: string) {
       const updatedList: TranscriptLine[] = [
         ...lesson.transcript,
         { ...newLine, id: `line-${Date.now()}`, lineIndex: lesson.transcript.length },
-      ];
-      const saved = await lessonService.updateTranscript(lesson.id, updatedList);
+      ].sort((a, b) => a.startSec - b.startSec);
+      const normalized = updatedList.map((l, i) => ({ ...l, lineIndex: i }));
+      const saved = await lessonService.updateTranscript(lesson.id, normalized);
       setLesson((prev) => ({ ...prev, transcript: saved, sentenceCount: saved.length }));
     },
     [lesson.id, lesson.transcript]
+  );
+
+  const handleDeleteLine = useCallback(
+    async (indexToRemove: number) => {
+      const remaining = lesson.transcript
+        .filter((_, idx) => idx !== indexToRemove)
+        .map((l, i) => ({ ...l, lineIndex: i }));
+      if (remaining.length === 0) return;
+      const saved = await lessonService.updateTranscript(lesson.id, remaining);
+      setLesson((prev) => ({ ...prev, transcript: saved, sentenceCount: saved.length }));
+      setActiveLineIdx((prev) => Math.min(prev, saved.length - 1));
+    },
+    [lesson.id, lesson.transcript]
+  );
+
+  const handleAutoSplitVideo = useCallback(
+    async (durationSec: number, chunkSec = 8) => {
+      const total = Math.max(8, Math.round(durationSec));
+      const step = total / chunkSec > 30 ? Math.ceil(total / 30) : chunkSec;
+      const generated: TranscriptLine[] = [];
+      let idx = 0;
+      for (let start = 0; start < total; start += step) {
+        const end = Math.min(total, start + step);
+        if (end <= start) break;
+        const fmt = (s: number) =>
+          `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+        generated.push({
+          id: `seg-${Date.now()}-${idx}`,
+          lineIndex: idx,
+          startSec: start,
+          endSec: end,
+          textEn: `Đoạn ${idx + 1} (${fmt(start)} – ${fmt(end)}) — Luyện nghe & Shadowing theo video`,
+          phonetics: "Bấm vào đoạn này để nhảy video tới đúng mốc thời gian",
+          textVi: "Bạn có thể bấm + Thêm câu phụ đề để nhập lời tiếng Anh cụ thể.",
+        });
+        idx++;
+      }
+      const saved = await lessonService.updateTranscript(lesson.id, generated);
+      setLesson((prev) => ({ ...prev, durationSec: total, transcript: saved, sentenceCount: saved.length }));
+      setActiveLineIdx(0);
+    },
+    [lesson.id]
   );
 
   return {
@@ -211,5 +254,7 @@ export function useStudioSession(lessonId: string) {
     handleDeleteRec,
     handleChangeYouTubeUrl,
     handleAddLine,
+    handleDeleteLine,
+    handleAutoSplitVideo,
   };
 }

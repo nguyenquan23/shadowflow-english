@@ -8,16 +8,21 @@ import (
 	"strings"
 
 	"shadowflow/lesson-service/internal/domain"
+	"shadowflow/lesson-service/internal/youtube"
 )
 
 var videoIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{11}$`)
 
 type LessonUsecase struct {
-	repo domain.LessonRepository
+	repo    domain.LessonRepository
+	ytFetch *youtube.Fetcher
 }
 
 func NewLessonUsecase(repo domain.LessonRepository) *LessonUsecase {
-	return &LessonUsecase{repo: repo}
+	return &LessonUsecase{
+		repo:    repo,
+		ytFetch: youtube.NewFetcher(),
+	}
 }
 
 func (u *LessonUsecase) ListLessons(ctx context.Context, filter domain.LessonFilter) ([]domain.Lesson, error) {
@@ -59,9 +64,11 @@ func (u *LessonUsecase) ImportYouTubeLesson(ctx context.Context, input ImportYou
 		return nil, err
 	}
 
+	meta := u.ytFetch.FetchMetadata(ctx, videoID)
+
 	title := strings.TrimSpace(input.Title)
 	if title == "" {
-		title = fmt.Sprintf("YouTube Shadowing (%s)", videoID)
+		title = meta.Title
 	}
 	description := strings.TrimSpace(input.Description)
 	if description == "" {
@@ -76,13 +83,13 @@ func (u *LessonUsecase) ImportYouTubeLesson(ctx context.Context, input ImportYou
 		Description:    description,
 		YouTubeVideoID: videoID,
 		YouTubeURL:     fmt.Sprintf("https://www.youtube.com/watch?v=%s", videoID),
-		ChannelName:    "YouTube Import",
+		ChannelName:    meta.ChannelName,
 		Level:          level,
 		Accent:         accent,
 		Category:       category,
-		DurationSec:    180,
+		DurationSec:    meta.DurationSec,
 		LearnerCount:   1,
-		Transcript:     defaultStarterTranscript(),
+		Transcript:     meta.Transcript,
 	}
 
 	created, err := u.repo.CreateWithTranscript(ctx, lesson)
@@ -158,33 +165,4 @@ func defaultIfEmpty(val, fallback string) string {
 		return fallback
 	}
 	return val
-}
-
-func defaultStarterTranscript() []domain.TranscriptLine {
-	return []domain.TranscriptLine{
-		{
-			LineIndex: 0,
-			StartSec:  0,
-			EndSec:    8,
-			TextEN:    "Segment 1 (00:00 - 00:08) — Listen carefully and shadow the speaker's rhythm.",
-			Phonetics: "Bật lặp đoạn A-B và nhấn chỉnh phụ đề để đồng bộ câu nói từ video.",
-			TextVI:    "Đoạn 1: Nghe kỹ ngữ điệu người bản xứ và đọc đuổi theo nhịp câu.",
-		},
-		{
-			LineIndex: 1,
-			StartSec:  8,
-			EndSec:    16,
-			TextEN:    "Segment 2 (00:08 - 00:16) — Focus on connected speech and intonation.",
-			Phonetics: "Chú ý nối âm giữa các từ và nhấn trọng âm tự nhiên.",
-			TextVI:    "Đoạn 2: Tập trung nối âm và lên xuống giọng cuối câu.",
-		},
-		{
-			LineIndex: 2,
-			StartSec:  16,
-			EndSec:    24,
-			TextEN:    "Segment 3 (00:16 - 00:24) — Record your voice and compare with the A/B deck.",
-			Phonetics: "Thu âm trực tiếp và so sánh sóng âm A/B để chỉnh phát âm.",
-			TextVI:    "Đoạn 3: Thu âm giọng của bạn và nghe đối chiếu A/B với video gốc.",
-		},
-	}
 }
